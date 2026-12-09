@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>if (/[#&]join=/.test(location.hash)) location.replace('online.html' + location.hash);</script>
 <title>Backgammon</title>
 <link rel="stylesheet" href="style.css">
 <style>
@@ -40,23 +41,6 @@
   .modebar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
   .modebar .vs { font-family: Georgia, serif; font-size: 17px; font-weight: 700; }
   .modebar .vs span { color: var(--gold); }
-  .online { border-left: 4px solid #5aa9e6; }
-  .online p { color: var(--muted); font-size: 14px; line-height: 1.55; margin: 0 0 12px; }
-  .online .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
-  .online input[type=text] {
-    font: inherit; font-size: 15px; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25);
-    background: rgba(0,0,0,.25); color: #fff; min-width: 0; flex: 1; max-width: 220px;
-  }
-  .online input.code { text-transform: uppercase; letter-spacing: 3px; font-weight: 700; max-width: 130px; }
-  .online .room { font-family: Georgia, serif; font-size: 26px; font-weight: 700; letter-spacing: 4px; color: var(--gold); }
-  .online .link { font-size: 13px; word-break: break-all; background: rgba(0,0,0,.25); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
-  .net { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 10px 0 12px; line-height: 1.45; }
-  .net::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #888; }
-  .net.ok::before { background: #3ecf72; box-shadow: 0 0 6px #3ecf72; }
-  .net.wait::before { background: var(--gold); animation: pulse 1.1s ease-in-out infinite; }
-  .net.bad::before { background: #e05a5a; }
-  .online .small { font-size: 12px; color: var(--muted); }
-  .online a.small { color: var(--muted); }
   .layout2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; }
   @media (max-width: 760px) { .layout2 { grid-template-columns: 1fr; } }
 </style>
@@ -66,16 +50,15 @@
   <header class="top">
     <div>
       <h1>Back<span>gammon</span></h1>
-      <div class="sub">Race your checkers home. Play the computer with a coach, or a friend online.</div>
+      <div class="sub">Race your checkers home against the computer, with a coach that explains the best move.</div>
     </div>
   </header>
 
   <div class="modebar">
-    <div class="toggle" role="group" aria-label="Game mode">
-      <button id="modeCpu">vs Computer</button><button id="modeOnline">Play a friend online</button>
-    </div>
     <div class="vs" id="vsLine"></div>
+    <a class="btnlink" href="online.html">Play a friend online &rarr;</a>
   </div>
+  <div class="hint" id="onlineNote" hidden style="margin:-4px 0 12px">You have an online game in progress. <a href="online.html">Go back to it</a>.</div>
 
   <section class="panel" style="padding:12px">
     <div class="boardwrap">
@@ -88,7 +71,6 @@
         <button id="undoBtn">Undo<kbd>U</kbd></button>
         <button id="doneBtn" class="primary">Done<kbd>Enter</kbd></button>
         <button id="newBtn">New game</button>
-        <button id="againBtn" class="primary" hidden>Play again</button>
       </div>
     </div>
     <div class="hint" id="pips"></div>
@@ -99,17 +81,6 @@
       <h2>Coach</h2>
       <div id="coach"></div>
     </section>
-    <section class="panel online" id="onlinePanel" hidden>
-      <h2>Online game</h2>
-      <div id="online"></div>
-    </section>
-    <div id="matchCol" hidden>
-      <section class="panel">
-        <h2>This match</h2>
-        <div class="pills" id="matchScore"></div>
-        <div class="hint">How it works: moves go straight between your two browsers. Whoever hosts rolls the dice and checks every move. You can leave the page or lock your phone: the game is saved on both devices and picks up where you left off when you're both back. The coach is switched off in games against a person.</div>
-      </section>
-    </div>
     <div id="cpuCol">
       <section class="panel">
         <h2>Settings</h2>
@@ -147,7 +118,7 @@
       <p><b>Strategy in one breath:</b> make points (two checkers together), especially your 5-point, 4-point and 7 (the "bar point"). Don't leave single checkers where they're easy to hit. Hit their blots when it's safe. If you're well ahead in the race, run home; if you're behind, hold a point in their home and wait for a shot.</p>
     </details>
   </section>
-  <div class="hint">Runs in your browser. Playing the computer works offline too. More games: <a href="https://thegrogster.github.io/casino-night/">Casino Night</a> · <a href="https://thegrogster.github.io/cribbage-counter/">Cribbage Counter</a></div>
+  <div class="hint">Runs in your browser and works offline. Want to play a person instead? <a href="online.html">Play a friend online</a>. More games: <a href="https://thegrogster.github.io/casino-night/">Casino Night</a> · <a href="https://thegrogster.github.io/cribbage-counter/">Cribbage Counter</a></div>
 </div>
 
 <script src="bg-engine.js"></script>
@@ -173,8 +144,6 @@ try {
 } catch (e) {}
 const save = () => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ level, coachOn, arrowsOn })); } catch (e) {} };
 
-let mode = 'computer';            // computer | online (the coach only exists in computer mode)
-let oppName = 'the computer';
 let pos = BG.startPos();          // always from your side
 let phase = 'idle';               // idle | opening | roll | rolling | move | ai | wait | over
 let dice = [], diceLeft = [], aiDice = [], aiDiceLeft = [];
@@ -193,7 +162,6 @@ const d6 = () => 1 + randInt(6);
 const toBoard = m => [m[0] === 25 ? 25 : 25 - m[0], m[1] === 0 ? 0 : 25 - m[1], m[2], m[3]];
 function setStatus(t, cls) { statusText = t; statusCls = cls || ''; }
 function log(html, cls) {
-  if (mode === 'online') return;   // online games keep a shared log in the game state
   const li = document.createElement('li');
   if (cls) li.className = cls;
   li.innerHTML = html;
@@ -244,7 +212,7 @@ async function rollAnim(setter, finalVals) {
 }
 
 async function newGame() {
-  if (mode !== 'computer' || phase === 'ai' || phase === 'opening' || phase === 'rolling') return;
+  if (phase === 'ai' || phase === 'opening' || phase === 'rolling') return;
   if (phase === 'roll' || phase === 'move') {
     if (!confirm('Start a new game? This one will count as a loss.')) return;
     settle({ winner: 'them', mult: 1 }, true);
@@ -283,7 +251,6 @@ function startRoll() {
 
 async function rollHuman() {
   if (phase !== 'roll') return;
-  if (mode === 'online') return onlineRoll();
   phase = 'rolling';
   const a = d6(), b = d6();
   await rollAnim(v => { dice = v; }, [a, b]);
@@ -340,7 +307,6 @@ function undo() {
 
 function endHumanTurn() {
   if (phase !== 'move' || !moveComplete()) return;
-  if (mode === 'online') return onlineDone();
   if (movesMade.length) log(`You: ${dice[0]}-${dice[1]} · ${BG.describe(movesMade)}`);
   const res = BG.gameResult(pos);
   if (res) return finish(res);
@@ -416,7 +382,6 @@ function rate(loss) {
 }
 function updateCoach() {
   const token = ++coachToken;
-  if (mode !== 'computer') { coachState = null; turnAnalysis = null; return; }
   if (!coachOn) { coachState = null; renderCoach(); return; }
   if (phase !== 'move' || !turnMax) { coachState = null; renderCoach(); return; }
   coachState = { thinking: true };
@@ -450,7 +415,6 @@ function updateCoach() {
   }, 20);
 }
 function renderCoach() {
-  if (mode !== 'computer') return;
   const el = $('coach');
   $('coachPanel').style.borderLeftColor = coachOn ? '' : 'transparent';
   if (!coachOn) {
@@ -502,7 +466,7 @@ function renderCoach() {
   if (ua) ua.onclick = () => { while (history.length) undo(); };
 }
 function playBestForMe() {
-  if (mode !== 'computer' || phase !== 'move' || !turnAnalysis) return;
+  if (phase !== 'move' || !turnAnalysis) return;
   while (history.length) { const h = history.pop(); pos = h.pos; diceLeft = h.diceLeft; movesMade = h.movesMade; }
   const path = [];
   let p = pos, left = diceLeft;
@@ -640,7 +604,7 @@ function render() {
   if (lastAi.length && ['roll', 'rolling', 'move', 'ai', 'wait'].includes(phase)) {
     for (const m of lastAi) s += arrow(m[0], m[1], 'them', 'grey', false);
   }
-  if (mode === 'computer' && coachOn && arrowsOn && phase === 'move' && coachState && coachState.next && coachState.next.length) {
+  if (coachOn && arrowsOn && phase === 'move' && coachState && coachState.next && coachState.next.length) {
     coachState.next.forEach((m, k) => { s += arrow(m[0], m[1], 'me', 'gold', true, coachState.next.length > 1 ? k + 1 : ''); });
   }
   // click targets
@@ -660,518 +624,14 @@ function render() {
   $('doneBtn').disabled = !moveComplete() || (!turnMax);
   $('newBtn').disabled = phase === 'ai' || phase === 'opening' || phase === 'rolling';
   $('newBtn').classList.toggle('primary', phase === 'idle' || phase === 'over');
-  $('newBtn').hidden = mode !== 'computer';
-  $('againBtn').hidden = !(mode === 'online' && online && phase === 'over');
   const [mine, theirs] = BG.pips(pos);
-  $('pips').textContent = phase === 'idle' ? '' : `Pip count (how far each side still has to go): you ${mine} · ${mode === 'online' ? oppName : 'computer'} ${theirs}. Lower is better.`;
-  // panels for the current mode: the coach and its settings only exist against the computer
-  const cpu = mode === 'computer';
-  $('coachPanel').hidden = !cpu; $('cpuCol').hidden = !cpu;
-  $('onlinePanel').hidden = cpu; $('matchCol').hidden = cpu || !online;
-  $('modeCpu').classList.toggle('on', cpu); $('modeOnline').classList.toggle('on', !cpu);
-  $('vsLine').textContent = cpu ? `You vs the computer (${level})` : (online && online.state ? `You vs ${oppName}` : '');
+  $('pips').textContent = phase === 'idle' ? '' : `Pip count (how far each side still has to go): you ${mine} · computer ${theirs}. Lower is better.`;
+  $('vsLine').textContent = `You vs the computer (${level})`;
   $('score').innerHTML = [['Won', stats.won], ['Lost', stats.lost], ['Gammons', stats.gammons], ['Points', (stats.points > 0 ? '+' : stats.points < 0 ? '−' : '') + Math.abs(stats.points)]]
     .map(([k, v]) => `<span class="pill">${k}<b>${v}</b></span>`).join('');
   $('levelT').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === level));
   $('coachOn').classList.toggle('on', coachOn); $('coachOff').classList.toggle('on', !coachOn);
   $('arrOn').classList.toggle('on', arrowsOn); $('arrOff').classList.toggle('on', !arrowsOn);
-}
-
-/* ---------- Online play ----------
-   Two browsers connect directly (WebRTC via PeerJS; its free cloud server only introduces them).
-   The host's browser is the referee: it rolls every die, checks every move and owns the game
-   state. Both sides save that state after every change, so either one can leave and come back. */
-const ONLINE_KEY = 'backgammon.online', NAME_KEY = 'backgammon.name';
-const PEER_PREFIX = 'thegrogster-bg-';
-const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-let online = null;          // { role, code, name, token, state, pending }
-let peer = null, conn = null, lastHeard = 0, retryTimer = null, dialTimer = null;
-let net = 'idle', netMsg = '';
-let shownSeq = -1, localTurnId = -1, applyChain = Promise.resolve();
-
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20);
-const otherRole = r => r === 'host' ? 'guest' : 'host';
-const inviteLink = code => location.origin + location.pathname + '#join=' + code;
-function newCode() { let c = ''; for (let i = 0; i < 5; i++) c += CODE_CHARS[randInt(CODE_CHARS.length)]; return c; }
-function newToken() { const b = new Uint8Array(12); crypto.getRandomValues(b); return [...b].map(x => x.toString(16).padStart(2, '0')).join(''); }
-function saveOnline() { try { if (online) localStorage.setItem(ONLINE_KEY, JSON.stringify(online)); else localStorage.removeItem(ONLINE_KEY); } catch (e) {} }
-function savedName() { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } }
-function rememberName(n) { try { localStorage.setItem(NAME_KEY, n); } catch (e) {} }
-function loadPeerJs() {
-  if (window.Peer) return Promise.resolve();
-  return new Promise((res, rej) => {
-    const s = document.createElement('script');
-    s.src = 'peerjs.min.js';
-    s.onload = res;
-    s.onerror = () => rej(new Error('Could not load the networking code.'));
-    document.head.appendChild(s);
-  });
-}
-function setNet(n, msg) { net = n; netMsg = msg || ''; renderOnline(); }
-function send(msg) { if (conn && conn.open) { try { conn.send(msg); return true; } catch (e) {} } return false; }
-const toMine = hostPos => online.role === 'host' ? Int8Array.from(hostPos) : BG.flip(Int8Array.from(hostPos));
-
-/* --- Host: the referee --- */
-function blankState(code, name) {
-  return { v: 1, code, seq: 0, turnId: 0, game: 0, pos: Array.from(BG.startPos()), turn: 'host', stage: 'waiting',
-    dice: [], opening: null, last: null, result: null, score: { host: 0, guest: 0 }, names: { host: name, guest: '' },
-    guestToken: null, log: [] };
-}
-function bump(animate) {
-  const st = online.state;
-  st.seq++;
-  if (st.log.length > 200) st.log.splice(0, st.log.length - 200);
-  saveOnline();
-  send({ t: 'state', s: st });
-  queueApply(st, animate);
-}
-function hostNewGame() {
-  const st = online.state;
-  let a, b;
-  do { a = d6(); b = d6(); } while (a === b);
-  st.game++;
-  st.pos = Array.from(BG.startPos());
-  st.opening = { host: a, guest: b };
-  st.turn = a > b ? 'host' : 'guest';
-  st.stage = 'move';
-  st.dice = a > b ? [a, b] : [b, a];
-  st.turnId++;
-  st.last = null; st.result = null;
-  st.log.push({ k: 'game', g: st.game }, { k: 'open', a, b, first: st.turn });
-  bump(false);
-}
-function hostRoll(by, turnId) {
-  const st = online.state;
-  if (st.turn !== by || st.stage !== 'roll' || (turnId !== undefined && turnId !== st.turnId)) return false;
-  st.dice = [d6(), d6()];
-  st.stage = 'move';
-  bump(false);
-  return true;
-}
-// Check a whole turn's moves against the rules; returns the new position (mover's view) or null.
-function validPlay(p, dice, moves) {
-  if (!Array.isArray(moves) || moves.length > 4) return null;
-  const all = BG.diceFor(dice[0], dice[1]);
-  let q = p, rem = all.slice();
-  for (const m of moves) {
-    if (!Array.isArray(m)) return null;
-    const [s, t, d] = m, i = rem.indexOf(d);
-    if (i < 0 || BG.target(q, s, d) !== t) return null;
-    q = BG.applyMove(q, s, t).q;
-    rem.splice(i, 1);
-  }
-  const ok = BG.genPlays(p, all).some(x => BG.key(x.pos) === BG.key(q));
-  return ok ? q : null;
-}
-function hostMove(by, moves, turnId) {
-  const st = online.state;
-  if (st.stage !== 'move' || st.turn !== by || turnId !== st.turnId) return false;
-  const p = by === 'host' ? Int8Array.from(st.pos) : BG.flip(Int8Array.from(st.pos));
-  const q = validPlay(p, st.dice, moves);
-  if (!q) return false;
-  const clean = moves.map(([s, t, d, hit]) => [s, t, d, !!hit]);
-  st.pos = Array.from(by === 'host' ? q : BG.flip(q));
-  st.last = { by, moves: clean, dice: st.dice.slice(), seq: st.seq + 1 };
-  st.log.push(clean.length ? { k: 'move', by, dice: st.dice.slice(), moves: clean } : { k: 'pass', by, dice: st.dice.slice() });
-  const res = BG.gameResult(q);
-  if (res && res.winner === 'me') {
-    st.stage = 'over';
-    st.result = { winner: by, mult: res.mult };
-    st.score[by] += res.mult;
-    st.log.push({ k: 'end', winner: by, mult: res.mult });
-  } else {
-    st.turn = otherRole(by);
-    st.stage = 'roll';
-    st.dice = [];
-    st.turnId++;
-  }
-  bump(by !== online.role);
-  return true;
-}
-
-/* --- Messages --- */
-function onData(c, d) {
-  if (!d || typeof d !== 'object') return;
-  lastHeard = Date.now();
-  if (d.t === 'ping') { try { c.send({ t: 'pong' }); } catch (e) {} return; }
-  if (d.t === 'pong') return;
-  if (online.role === 'host') {
-    const st = online.state;
-    if (d.t === 'hello') {
-      if (st.guestToken && st.guestToken !== d.token) { try { c.send({ t: 'full' }); } catch (e) {} setTimeout(() => c.close(), 800); return; }
-      if (conn && conn !== c) { try { conn.close(); } catch (e) {} }
-      conn = c;
-      st.guestToken = d.token;
-      const nm = cleanName(d.name);
-      if (nm) st.names.guest = nm;
-      if (d.state && d.state.code === st.code && d.state.seq > st.seq) Object.assign(st, d.state, { guestToken: d.token });
-      setNet('ok');
-      let sent = false;
-      if (st.stage === 'waiting') { hostNewGame(); sent = true; }
-      if (d.pending && d.pending.t === 'move') sent = hostMove('guest', d.pending.moves, d.pending.turnId) || sent;
-      if (!sent) bump(false);
-      return;
-    }
-    if (c !== conn) return;
-    if (d.t === 'roll') { if (!hostRoll('guest', d.turnId)) send({ t: 'state', s: st }); }
-    else if (d.t === 'move') { if (!hostMove('guest', d.moves, d.turnId)) send({ t: 'state', s: st }); }
-    else if (d.t === 'again') { if (st.stage === 'over') hostNewGame(); }
-    else if (d.t === 'bye') { st.guestToken = null; saveOnline(); setNet('left', `${st.names.guest || 'Your friend'} left the game. Anyone with the link can take their seat.`); try { c.close(); } catch (e) {} }
-  } else {
-    if (d.t === 'state' && d.s && d.s.code === online.code) {
-      if (online.state && d.s.seq < online.state.seq && d.s.game === online.state.game) return;
-      if (online.pending && (d.s.turnId !== online.pending.turnId || d.s.stage !== 'move' || d.s.turn !== 'guest')) online.pending = null;
-      online.state = d.s;
-      saveOnline();
-      if (net !== 'ok') setNet('ok');
-      queueApply(d.s, true);
-    } else if (d.t === 'full') {
-      setNet('full', 'This game already has two players. If that\'s you on another device, ask the host to tap "Let a new device join".');
-    } else if (d.t === 'bye') {
-      setNet('left', `${(online.state && online.state.names.host) || 'The host'} ended the game.`);
-    }
-  }
-}
-
-/* --- Connections --- */
-function scheduleRetry(fn, ms) { clearTimeout(retryTimer); retryTimer = setTimeout(fn, ms); }
-function watchPeer(p) {
-  p.on('disconnected', () => { setTimeout(() => { if (p === peer && !p.destroyed && p.disconnected) { try { p.reconnect(); } catch (e) {} } }, 1500); });
-}
-async function hostConnect() {
-  if (!online || online.role !== 'host') return;
-  try { await loadPeerJs(); } catch (e) { setNet('bad', e.message); return; }
-  if (peer && !peer.destroyed) peer.destroy();
-  setNet('wait', online.state.guestToken ? 'Reconnecting…' : 'Opening your room…');
-  const p = peer = new Peer(PEER_PREFIX + online.code, { debug: 0 });
-  watchPeer(p);
-  p.on('open', () => {
-    if (p !== peer) return;
-    if (conn && conn.open) setNet('ok');
-    else if (online.state.guestToken) setNet('wait', `Waiting for ${online.state.names.guest || 'your friend'} to come back. Your game is saved.`);
-    else setNet('wait', 'Waiting for your friend to join. Send them the link below.');
-  });
-  p.on('connection', c => {
-    c.on('data', d => onData(c, d));
-    c.on('close', () => {
-      if (conn === c) { conn = null; setNet('wait', `${online.state.names.guest || 'Your friend'}'s connection dropped. Your game is saved; it continues when they're back.`); }
-    });
-    c.on('error', () => {});
-  });
-  p.on('error', e => {
-    if (p !== peer) return;
-    if (e.type === 'unavailable-id') { setNet('wait', 'Getting your room back (this can take up to a minute after a reload)…'); scheduleRetry(hostConnect, 5000); }
-    else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { setNet('wait', 'Lost the connection to the internet. Retrying…'); scheduleRetry(hostConnect, 5000); }
-    else if (e.type === 'browser-incompatible') setNet('bad', 'This browser can\'t do online play. Try Chrome, Edge, Safari or Firefox.');
-  });
-}
-async function guestConnect() {
-  if (!online || online.role !== 'guest') return;
-  try { await loadPeerJs(); } catch (e) { setNet('bad', e.message); return; }
-  if (peer && !peer.destroyed && peer.open) { dialHost(); return; }
-  if (peer && !peer.destroyed) return;   // still opening
-  setNet('wait', online.state ? 'Reconnecting…' : 'Connecting to the host…');
-  const p = peer = new Peer({ debug: 0 });
-  watchPeer(p);
-  p.on('open', () => { if (p === peer) dialHost(); });
-  p.on('error', e => {
-    if (p !== peer) return;
-    if (e.type === 'peer-unavailable') {
-      setNet('wait', online.state ? `Waiting for ${online.state.names.host || 'the host'} to come back. Your game is saved.` : 'The host isn\'t online. Check the code, or ask them to open the game. Retrying…');
-      clearTimeout(dialTimer); dialTimer = setTimeout(dialHost, 4000);
-    } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) {
-      setNet('wait', 'Lost the connection to the internet. Retrying…');
-      scheduleRetry(() => { if (peer) peer.destroy(); peer = null; guestConnect(); }, 5000);
-    } else if (e.type === 'browser-incompatible') setNet('bad', 'This browser can\'t do online play. Try Chrome, Edge, Safari or Firefox.');
-  });
-}
-function dialHost() {
-  clearTimeout(dialTimer);
-  if (!online || online.role !== 'guest' || !peer || peer.destroyed) return;
-  if (conn && conn.open) return;
-  if (!peer.open) { guestConnect(); return; }
-  const c = peer.connect(PEER_PREFIX + online.code, { reliable: true, serialization: 'json' });
-  c.on('open', () => {
-    conn = c; lastHeard = Date.now();
-    c.send({ t: 'hello', token: online.token, name: online.name, state: online.state, pending: online.pending });
-  });
-  c.on('data', d => onData(c, d));
-  c.on('close', () => {
-    if (conn === c) {
-      conn = null;
-      if (net !== 'full' && net !== 'left') {
-        setNet('wait', `Lost the connection to ${(online.state && online.state.names.host) || 'the host'}. Your game is saved. Reconnecting…`);
-        clearTimeout(dialTimer); dialTimer = setTimeout(dialHost, 2500);
-      }
-    }
-  });
-  c.on('error', () => {});
-  setTimeout(() => { if (!c.open && conn !== c) { try { c.close(); } catch (e) {} if (!conn && net !== 'full' && net !== 'left') { clearTimeout(dialTimer); dialTimer = setTimeout(dialHost, 1000); } } }, 12000);
-}
-// Heartbeat: WebRTC can take a long time to notice a dead link, so both sides ping.
-setInterval(() => {
-  if (!online || !conn) return;
-  if (conn.open) send({ t: 'ping' });
-  if (Date.now() - lastHeard > 14000) {
-    const c = conn; conn = null;
-    try { c.close(); } catch (e) {}
-    if (online.role === 'guest') { setNet('wait', 'Reconnecting…'); dialHost(); }
-    else setNet('wait', `${online.state.names.guest || 'Your friend'}'s connection dropped. Your game is saved; it continues when they're back.`);
-  }
-}, 4000);
-// Coming back to the tab (or unlocking the phone): reconnect straight away.
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible' || !online || mode !== 'online') return;
-  if (online.role === 'host') {
-    if (!peer || peer.destroyed) hostConnect();
-    else if (peer.disconnected) { try { peer.reconnect(); } catch (e) { hostConnect(); } }
-  } else {
-    if (!peer || peer.destroyed) guestConnect();
-    else if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} }
-    else if (!conn) dialHost();
-  }
-});
-
-/* --- Your actions in an online game --- */
-function onlineRoll() {
-  if (online.role === 'host') { phase = 'rolling'; render(); hostRoll('host'); return; }
-  if (!send({ t: 'roll', turnId: online.state.turnId })) { setStatus('Not connected to the host yet. Your roll will be possible as soon as you reconnect.'); render(); return; }
-  phase = 'rolling';
-  setStatus('Rolling…');
-  render();
-}
-function onlineDone() {
-  const moves = movesMade.map(([s, t, d, hit]) => [s, t, d, hit]);
-  const tid = localTurnId;
-  phase = 'wait';
-  selected = null; targets = new Map();
-  setStatus('Sending your move…');
-  render();
-  if (online.role === 'host') {
-    if (!hostMove('host', moves, tid)) queueApply(online.state, false);
-    return;
-  }
-  online.pending = { t: 'move', moves, turnId: tid };
-  saveOnline();
-  if (!send(online.pending)) { setStatus('Your move is saved and will be sent as soon as you reconnect.'); render(); }
-}
-function playAgain() {
-  if (!online || !online.state || online.state.stage !== 'over') return;
-  if (online.role === 'host') hostNewGame();
-  else if (!send({ t: 'again' })) { setStatus('Not connected right now. Try again in a moment.'); render(); }
-}
-
-/* --- Showing the shared state --- */
-function queueApply(st, animate) {
-  applyChain = applyChain.then(() => applyState(st, animate)).catch(e => console.error(e));
-}
-async function applyState(st, animate) {
-  if (!online || mode !== 'online') return;
-  const me = online.role, opp = otherRole(me);
-  oppName = st.names[opp] || (me === 'host' ? 'your friend' : 'the host');
-  const myPos = toMine(st.pos);
-  const keepLocal = st.stage === 'move' && st.turn === me && phase === 'move' && localTurnId === st.turnId;
-  if (!keepLocal) {
-    // Show the opponent's move one checker at a time, if it follows on from what's on screen.
-    if (animate && st.last && st.last.by === opp && st.last.seq > shownSeq && st.last.moves.length) {
-      let fp = BG.flip(pos), ok = true;
-      const steps = [];
-      for (const m of st.last.moves) {
-        if (BG.target(fp, m[0], m[2]) !== m[1]) { ok = false; break; }
-        fp = BG.applyMove(fp, m[0], m[1]).q;
-        steps.push(fp);
-      }
-      if (ok && BG.key(BG.flip(fp)) === BG.key(myPos)) {
-        phase = 'wait'; dice = [];
-        aiDice = st.last.dice.slice(); aiDiceLeft = BG.diceFor(aiDice[0], aiDice[1]); lastAi = [];
-        for (let k = 0; k < steps.length; k++) {
-          pos = BG.flip(steps[k]);
-          aiDiceLeft = removeOne(aiDiceLeft, st.last.moves[k][2]);
-          lastAi.push(toBoard(st.last.moves[k]));
-          render();
-          await sleep(450);
-        }
-      }
-    }
-    pos = myPos;
-    lastAi = st.last && st.last.by === opp ? st.last.moves.map(toBoard) : [];
-  }
-  shownSeq = st.seq;
-  if (st.stage === 'waiting') {
-    phase = 'idle'; dice = []; aiDice = [];
-    setStatus(me === 'host' ? 'Waiting for your friend to join…' : 'Connecting…');
-  } else if (st.stage === 'over') {
-    phase = 'over'; dice = []; aiDice = []; selected = null; targets = new Map();
-    const kind = { 1: 'a single game', 2: 'a gammon (2 points)', 3: 'a backgammon (3 points)' }[st.result.mult];
-    if (st.result.winner === me) setStatus(`You win ${kind}!`, 'win');
-    else setStatus(`${oppName} wins ${kind}.`, 'lose');
-  } else if (st.turn === me && st.stage === 'move' && online.pending && online.pending.turnId === st.turnId) {
-    // We've made this move but the host hasn't confirmed it yet: keep showing it.
-    let q = myPos;
-    for (const m of online.pending.moves) { if (BG.target(q, m[0], m[2]) !== m[1]) break; q = BG.applyMove(q, m[0], m[1]).q; }
-    pos = q; phase = 'wait'; dice = st.dice.slice(); diceLeft = []; aiDice = [];
-    setStatus(conn && conn.open ? 'Sending your move…' : 'Your move is saved and will be sent as soon as you reconnect.');
-  } else if (st.turn === me) {
-    aiDice = [];
-    if (st.stage === 'roll') {
-      phase = 'roll'; dice = []; diceLeft = [];
-      const hit = st.last && st.last.by === opp && st.last.moves.some(m => m[3]);
-      setStatus(hit ? `${oppName} hit you! Roll to bring your checker back in.` : 'Your turn: roll the dice', hit ? 'lose' : '');
-    } else if (!keepLocal) {
-      if (phase === 'rolling') await rollAnim(v => { dice = v; }, st.dice);
-      localTurnId = st.turnId;
-      startMove(st.dice[0], st.dice[1]);
-      if (st.opening && st.turnId && !st.last) setStatus(`You go first with ${st.dice[0]}-${st.dice[1]}. Click a checker to move it.`);
-    }
-  } else {
-    phase = 'wait'; dice = []; selected = null; targets = new Map();
-    if (st.stage === 'roll') { aiDice = []; setStatus(`${oppName}'s turn: waiting for them to roll…`); }
-    else {
-      if (aiDice.length !== 2 || aiDice[0] !== st.dice[0] || aiDice[1] !== st.dice[1]) await rollAnim(v => { aiDice = v; }, st.dice);
-      aiDiceLeft = BG.diceFor(st.dice[0], st.dice[1]);
-      setStatus(`${oppName} rolled ${st.dice[0]}-${st.dice[1]} and is moving…`);
-    }
-  }
-  renderOnlineLog(st);
-  renderOnline();
-  render();
-}
-function renderOnlineLog(st) {
-  const ul = $('log');
-  ul.innerHTML = '';
-  const me = online.role;
-  const who = r => r === me ? 'You' : (st.names[r] || (r === 'host' ? 'Host' : 'Guest'));
-  for (const e of st.log.slice().reverse()) {
-    const li = document.createElement('li');
-    let text = '';
-    if (e.k === 'game') { li.className = 'game'; text = `Game ${e.g}`; }
-    else if (e.k === 'open') text = `${who('host')} rolled ${e.a}, ${who('guest')} rolled ${e.b}. ${who(e.first)} ${e.first === me ? 'go' : 'goes'} first.`;
-    else if (e.k === 'move') text = `${who(e.by)}: ${e.dice[0]}-${e.dice[1]} · ${BG.describe(e.by === me ? e.moves : e.moves.map(toBoard))}${e.moves.some(m => m[3]) ? ' (hit!)' : ''}`;
-    else if (e.k === 'pass') text = `${who(e.by)} rolled ${e.dice[0]}-${e.dice[1]} and couldn't move.`;
-    else if (e.k === 'end') { li.className = 'game'; text = `${who(e.winner)} won ${({ 1: 'a single game', 2: 'a gammon', 3: 'a backgammon' })[e.mult]} (+${e.mult})`; }
-    li.textContent = text;
-    ul.appendChild(li);
-  }
-}
-function renderOnline() {
-  if (mode !== 'online') return;
-  const el = $('online');
-  $('matchCol').hidden = !online;
-  if (!online) {
-    const code = (location.hash.match(/join=([A-Za-z0-9]+)/) || [])[1] || '';
-    el.innerHTML = `
-      <p>Play someone on another phone, tablet or computer. One of you hosts and sends the other a link. The coach is switched off in games against a person.</p>
-      <div class="row"><input type="text" id="nameIn" maxlength="20" placeholder="Your name" value="${esc(savedName())}" aria-label="Your name"></div>
-      ${code ? '' : '<div class="row"><button id="hostBtn" class="primary">Host a game</button></div>'}
-      <div class="row"><input type="text" id="codeIn" class="code" maxlength="5" placeholder="CODE" value="${esc(code.toUpperCase())}" aria-label="Room code"><button id="joinBtn"${code ? ' class="primary"' : ''}>Join game</button></div>
-      <div class="small">${code ? 'You were invited: enter your name and tap Join game.' : 'Got a code from a friend? Type it in and tap Join game.'}</div>`;
-    if ($('hostBtn')) $('hostBtn').onclick = hostGame;
-    $('joinBtn').onclick = () => joinGame($('codeIn').value);
-    $('codeIn').onkeydown = e => { if (e.key === 'Enter') joinGame($('codeIn').value); };
-    return;
-  }
-  const st = online.state;
-  const cls = { ok: 'ok', wait: 'wait', bad: 'bad', full: 'bad', left: 'bad' }[net] || 'wait';
-  const msg = net === 'ok' ? `Connected to ${esc(oppName)}.` : esc(netMsg || 'Connecting…');
-  const link = inviteLink(online.code);
-  el.innerHTML = `
-    <div class="row"><span class="small">Room</span><span class="room">${esc(online.code)}</span><span class="small">You are ${esc(online.name)}${online.role === 'host' ? ' (host)' : ''}</span></div>
-    <div class="net ${cls}">${msg}</div>
-    ${online.role === 'host' ? `<div class="link" id="linkTxt">${esc(link)}</div>
-    <div class="row"><button id="copyBtn">Copy invite link</button>${navigator.share ? '<button id="shareBtn">Share…</button>' : ''}</div>` : ''}
-    <div class="row"><button id="leaveBtn">Leave game</button></div>
-    ${online.role === 'host' && st && st.guestToken && net !== 'ok' ? '<a href="#" class="small" id="resetSeat">Let a new device join (if your friend switched phones)</a>' : ''}`;
-  if ($('copyBtn')) $('copyBtn').onclick = async () => {
-    try { await navigator.clipboard.writeText(link); $('copyBtn').textContent = 'Copied!'; }
-    catch (e) { const r = document.createRange(); r.selectNodeContents($('linkTxt')); getSelection().removeAllRanges(); getSelection().addRange(r); $('copyBtn').textContent = 'Press Ctrl+C to copy'; }
-  };
-  if ($('shareBtn')) $('shareBtn').onclick = () => navigator.share({ title: 'Backgammon', text: `Play backgammon with me! Room ${online.code}`, url: link }).catch(() => {});
-  $('leaveBtn').onclick = leaveOnline;
-  if ($('resetSeat')) $('resetSeat').onclick = e => {
-    e.preventDefault();
-    if (!confirm('Let a different device take your friend\'s seat? Their current device won\'t be able to rejoin.')) return;
-    online.state.guestToken = null; saveOnline();
-    setNet('wait', 'The seat is open: the next person to open the link takes it.');
-  };
-  const sc = st ? st.score : { host: 0, guest: 0 };
-  const me = online.role, opp = otherRole(me);
-  $('matchScore').innerHTML = `<span class="pill">You<b>${sc[me]}</b></span><span class="pill">${esc(oppName)}<b>${sc[opp]}</b></span><span class="pill">Games<b>${st ? st.game : 0}</b></span>`;
-}
-
-function hostGame() {
-  const name = cleanName($('nameIn').value) || 'Player 1';
-  rememberName(name);
-  const code = newCode();
-  online = { role: 'host', code, name, state: blankState(code, name), pending: null };
-  shownSeq = -1; localTurnId = -1;
-  saveOnline();
-  window.history.replaceState(null, '', '#join=' + code);
-  pos = BG.startPos(); lastAi = [];
-  queueApply(online.state, false);
-  hostConnect();
-}
-function joinGame(raw) {
-  const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (code.length !== 5) { alert('Room codes are 5 letters and numbers, like K7QXM.'); return; }
-  const name = cleanName($('nameIn') && $('nameIn').value) || 'Player 2';
-  rememberName(name);
-  online = { role: 'guest', code, name, token: newToken(), state: null, pending: null };
-  shownSeq = -1; localTurnId = -1;
-  saveOnline();
-  window.history.replaceState(null, '', '#join=' + code);
-  pos = BG.startPos(); lastAi = []; phase = 'idle';
-  setStatus('Connecting to the host…');
-  render();
-  guestConnect();
-}
-function leaveOnline(ask = true) {
-  if (online && ask && !confirm('Leave this online game? You won\'t be able to come back to it.')) return;
-  send({ t: 'bye' });
-  setTimeout(() => { if (peer && !peer.destroyed) peer.destroy(); peer = null; }, 300);
-  clearTimeout(retryTimer); clearTimeout(dialTimer);
-  conn = null; online = null; net = 'idle';
-  saveOnline();
-  window.history.replaceState(null, '', location.pathname);
-  pos = BG.startPos(); phase = 'idle'; dice = []; aiDice = []; lastAi = []; selected = null; targets = new Map();
-  $('log').innerHTML = '';
-  setStatus('Host a game or join one to play online.');
-  renderOnline();
-  render();
-}
-function resumeOnline() {
-  if (!online) return;
-  shownSeq = -1; localTurnId = -1; phase = 'idle';
-  setStatus('Reconnecting…');
-  if (online.state) queueApply(online.state, false);
-  if (online.role === 'host') hostConnect(); else guestConnect();
-}
-
-/* --- Switching modes --- */
-function setMode(m) {
-  if (m === mode) return;
-  if (['ai', 'opening', 'rolling'].includes(phase)) return;
-  if (m === 'online') {
-    if ((phase === 'roll' || phase === 'move') && !confirm('Leave your game against the computer?')) return;
-    mode = 'online';
-    coachState = null; turnAnalysis = null; coachToken++;
-    pos = BG.startPos(); phase = 'idle'; dice = []; aiDice = []; lastAi = []; selected = null; targets = new Map();
-    $('log').innerHTML = '';
-    oppName = 'your friend';
-    if (online) resumeOnline();
-    else setStatus('Host a game or join one to play online.');
-  } else {
-    if (online && !confirm('Leave the online game? You won\'t be able to come back to it.')) return;
-    if (online) leaveOnline(false);
-    mode = 'computer';
-    oppName = 'the computer';
-    pos = BG.startPos(); phase = 'idle'; dice = []; aiDice = []; lastAi = []; selected = null; targets = new Map();
-    $('log').innerHTML = '';
-    setStatus('Press New game to start');
-    renderCoach();
-  }
-  renderOnline();
-  render();
 }
 
 /* ---------- Input ---------- */
@@ -1224,33 +684,8 @@ document.addEventListener('keydown', e => {
   else if ((k === 'u' || k === 'backspace') && phase === 'move') { e.preventDefault(); undo(); }
   else if (k === 'escape') { selected = null; targets = new Map(); render(); }
 });
-// An invite link opened in a tab that already has the game open.
-window.addEventListener('hashchange', () => {
-  const code = ((location.hash.match(/join=([A-Za-z0-9]+)/) || [])[1] || '').toUpperCase();
-  if (!code || (online && online.code === code)) return;
-  if (online) { alert(`You're already in online game ${online.code}. Leave it first to join ${code}.`); window.history.replaceState(null, '', '#join=' + online.code); return; }
-  if (mode !== 'online') setMode('online');
-  if (mode === 'online') { setStatus('Enter your name and tap Join game.'); renderOnline(); render(); }
-});
-$('modeCpu').onclick = () => setMode('computer');
-$('modeOnline').onclick = () => setMode('online');
-$('againBtn').onclick = playAgain;
-
-// Start up: resume a saved online game, or open the join form for an invite link.
-try { online = JSON.parse(localStorage.getItem(ONLINE_KEY) || 'null'); } catch (e) { online = null; }
-const joinCode = ((location.hash.match(/join=([A-Za-z0-9]+)/) || [])[1] || '').toUpperCase();
-if (online && joinCode && joinCode !== online.code) {
-  if (confirm(`You were invited to room ${joinCode}. Leave your current online game (room ${online.code}) and join the new one?`)) { online = null; saveOnline(); }
-  else window.history.replaceState(null, '', '#join=' + online.code);
-}
-if (online || joinCode) {
-  mode = 'online';
-  oppName = 'your friend';
-  if (online) resumeOnline();
-  else setStatus('Enter your name and tap Join game.');
-}
+try { $('onlineNote').hidden = !localStorage.getItem('backgammon.online'); } catch (e) {}
 renderCoach();
-renderOnline();
 render();
 </script>
 </body>
