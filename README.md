@@ -32,7 +32,7 @@ Open the online page (or tap **Play a friend online** on the main page), enter y
 ## Files
 
 - `index.html`: vs-the-computer game with the coach panel. An old-style invite link (`#join=CODE`) is forwarded to the online page.
-- `online.html`: the online two-player game (networking, host referee, save and resume).
+- `online.html` and `online.js`: the online two-player game (networking, host referee, save and resume). Everything received from the other browser is checked before it's used, and a content security policy blocks any script that isn't part of the site.
 - `bg-engine.js`: rules, legal-move generation, position evaluation, the computer player, the opening book and the coach's explanations. It has no browser dependencies, so it can be loaded in Node for testing (`require('./bg-engine.js')`).
 - `style.css`: the shared felt-and-cream look, matching the Cribbage Counter and Casino Night.
 - `peerjs.min.js` and `PEERJS-LICENSE`: PeerJS 1.5.5 from npm (integrity-checked against the npm registry). It's only loaded when you go online.
