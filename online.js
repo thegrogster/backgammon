@@ -447,7 +447,7 @@ function onData(c, d) {
     if (d.t === 'roll') { if (!hostRoll('guest', d.turnId)) send({ t: 'state', s: st }); }
     else if (d.t === 'move') { if (!hostMove('guest', d.moves, d.turnId)) send({ t: 'state', s: st }); }
     else if (d.t === 'again') { if (st.stage === 'over') hostNewGame(); }
-    else if (d.t === 'bye') { st.guestToken = null; saveOnline(); setNet('left', `${st.names.guest || 'Your friend'} left the game. Anyone with the link can take their seat.`); try { c.close(); } catch (e) {} }
+    else if (d.t === 'bye') { conn = null; st.guestToken = null; saveOnline(); setNet('left', `${st.names.guest || 'Your friend'} left the game. Anyone with the link can take their seat.`); try { c.close(); } catch (e) {} }
   } else {
     if (d.t === 'state') {
       const s = cleanState(d.s);
@@ -467,14 +467,27 @@ function onData(c, d) {
 }
 
 /* --- Connections --- */
-function scheduleRetry(fn, ms) { clearTimeout(retryTimer); retryTimer = setTimeout(fn, ms); }
-function watchPeer(p) {
-  p.on('disconnected', () => { setTimeout(() => { if (p === peer && !p.destroyed && p.disconnected) { try { p.reconnect(); } catch (e) {} } }, 1500); });
+// The matchmaking server is only needed to meet. If it drops, keep the player we're connected to
+// and quietly sign back in, rather than starting over and cutting them off.
+function signIn(ms) {
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    if (!online) return;
+    if (!peer || peer.destroyed || !peer.everOpen) { dropPeer(); if (online.role === 'host') hostConnect(); else guestConnect(); return; }
+    if (peer.open) return;
+    signIn(15000);                                  // look again, in case this try hangs without an answer
+    try { if (!peer.disconnected) peer.disconnect(); peer.reconnect(); } catch (e) {}
+  }, ms);
 }
+const connected = () => !!(conn && conn.open);
+function watchPeer(p) { p.on('open', () => { p.everOpen = true; }); p.on('disconnected', () => { if (p === peer && !retryTimer) signIn(1500); }); }
+// Let go of the old peer before closing it, so its closing isn't mistaken for a lost connection.
+function dropPeer() { const p = peer; peer = null; if (p && !p.destroyed) p.destroy(); }
 async function hostConnect() {
   if (!online || online.role !== 'host') return;
   try { await loadPeerJs(); } catch (e) { setNet('bad', e.message); return; }
-  if (peer && !peer.destroyed) peer.destroy();
+  dropPeer();
   setNet('wait', online.state.guestToken ? 'Reconnecting…' : 'Opening your room…');
   const p = peer = new Peer(PEER_PREFIX + online.code, { debug: 0 });
   watchPeer(p);
@@ -493,8 +506,8 @@ async function hostConnect() {
   });
   p.on('error', e => {
     if (p !== peer) return;
-    if (e.type === 'unavailable-id') { setNet('wait', 'Getting your room back (this can take up to a minute after a reload)…'); scheduleRetry(hostConnect, 5000); }
-    else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { setNet('wait', 'Lost the connection to the internet. Retrying…'); scheduleRetry(hostConnect, 5000); }
+    if (e.type === 'unavailable-id') { if (!connected()) setNet('wait', 'Getting your room back (this can take up to a minute after a reload)…'); signIn(5000); }
+    else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { if (!connected()) setNet('wait', 'Can\'t reach the matchmaking service. Retrying…'); signIn(5000); }
     else if (e.type === 'browser-incompatible') setNet('bad', 'This browser can\'t do online play. Try Chrome, Edge, Safari or Firefox.');
   });
 }
@@ -513,8 +526,8 @@ async function guestConnect() {
       setNet('wait', online.state ? `Waiting for ${online.state.names.host || 'the host'} to come back. Your game is saved.` : 'The host isn\'t online. Check the code, or ask them to open the game. Retrying…');
       clearTimeout(dialTimer); dialTimer = setTimeout(dialHost, 4000);
     } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) {
-      setNet('wait', 'Lost the connection to the internet. Retrying…');
-      scheduleRetry(() => { if (peer) peer.destroy(); peer = null; guestConnect(); }, 5000);
+      if (!connected()) setNet('wait', 'Can\'t reach the matchmaking service. Retrying…');
+      signIn(5000);
     } else if (e.type === 'browser-incompatible') setNet('bad', 'This browser can\'t do online play. Try Chrome, Edge, Safari or Firefox.');
   });
 }
@@ -557,11 +570,13 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !online) return;
   if (online.role === 'host') {
     if (!peer || peer.destroyed) hostConnect();
-    else if (peer.disconnected) { try { peer.reconnect(); } catch (e) { hostConnect(); } }
+    else if (peer.disconnected) signIn(0);
   } else {
     if (!peer || peer.destroyed) guestConnect();
-    else if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} }
-    else if (!conn) dialHost();
+    else {
+      if (peer.disconnected) signIn(0);
+      if (!conn) dialHost();
+    }
   }
 });
 
@@ -759,8 +774,9 @@ function joinGame(raw) {
 function leaveOnline(ask = true) {
   if (online && ask && !confirm('Leave this online game? You won\'t be able to come back to it.')) return;
   send({ t: 'bye' });
-  setTimeout(() => { if (peer && !peer.destroyed) peer.destroy(); peer = null; }, 300);
-  clearTimeout(retryTimer); clearTimeout(dialTimer);
+  const old = peer; peer = null;
+  if (old) setTimeout(() => { if (!old.destroyed) old.destroy(); }, 300);   // leave time for the goodbye to go out
+  clearTimeout(retryTimer); clearTimeout(dialTimer); retryTimer = null;
   conn = null; online = null; net = 'idle';
   saveOnline();
   window.history.replaceState(null, '', location.pathname);
